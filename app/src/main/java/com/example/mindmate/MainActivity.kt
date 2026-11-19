@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +41,7 @@ private sealed class ScreenDestination {
 
 @Composable
 fun AppMainScreen() {
+    val context = LocalContext.current
     val backStack = remember { mutableStateListOf<ScreenDestination>(ScreenDestination.Home) }
     val currentScreen = backStack.last()
     val subjectsList = remember { mutableStateListOf<SubjectModel>() }
@@ -118,6 +121,9 @@ fun AppMainScreen() {
             ScreenDestination.Subjects -> SubjectsContent(
                 subjectsList = subjectsList,
                 onAddSubjectClick = { navigateTo(ScreenDestination.AddSubject) },
+                onSubjectClick = { subject ->
+                    context.startActivity(Intent(context, TasksActivity::class.java))
+                },
                 onBackClick = { navigateBack() },
                 modifier = Modifier.padding(innerPadding)
             )
