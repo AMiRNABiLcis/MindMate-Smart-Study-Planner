@@ -64,7 +64,7 @@ class TasksActivity : AppCompatActivity() {
         binding.btnBack.setOnClickListener { finish() }
         binding.btnAddTask.setOnClickListener { addTask() }
         binding.tabOverview.setOnClickListener { finish() }
-        binding.tabNotes.setOnClickListener { showNotesDialog() }
+        binding.tabNotes.setOnClickListener { showNotesDialog(subjectId) }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -83,6 +83,13 @@ class TasksActivity : AppCompatActivity() {
                     }
             }
         }
+    }
+
+    // Tabs switch without the screen slide animation
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
     }
 
     private fun addTask() {
@@ -114,32 +121,6 @@ class TasksActivity : AppCompatActivity() {
             .setMessage("\"${task.title}\" will be removed.")
             .setPositiveButton("Delete") { _, _ ->
                 lifecycleScope.launch { db.taskDao().delete(task) }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showNotesDialog() {
-        val prefs = getSharedPreferences("subject_notes", MODE_PRIVATE)
-        val key = "note_$subjectId"
-        val pad = (16 * resources.displayMetrics.density).toInt()
-
-        val input = EditText(this).apply {
-            setText(prefs.getString(key, ""))
-            hint = "Write your notes here..."
-            minLines = 5
-            gravity = Gravity.TOP or Gravity.START
-        }
-        val container = LinearLayout(this).apply {
-            setPadding(pad, pad / 2, pad, 0)
-            addView(input, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Notes")
-            .setView(container)
-            .setPositiveButton("Save") { _, _ ->
-                prefs.edit().putString(key, input.text.toString()).apply()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -187,4 +168,4 @@ class TasksActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .show()
     }
-}
+}

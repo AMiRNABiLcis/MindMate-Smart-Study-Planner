@@ -9,6 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,10 +44,42 @@ private sealed class ScreenDestination {
     data class SubjectDetails(val subjectId: Long) : ScreenDestination()
 }
 
+private val backStackSaver = listSaver<SnapshotStateList<ScreenDestination>, String>(
+    save = { stack ->
+        stack.map {
+            when (it) {
+                ScreenDestination.Home -> "home"
+                ScreenDestination.Subjects -> "subjects"
+                ScreenDestination.Tasks -> "tasks"
+                ScreenDestination.Profile -> "profile"
+                ScreenDestination.AddSubject -> "add"
+                ScreenDestination.MyInformation -> "info"
+                is ScreenDestination.SubjectDetails -> "subject:${it.subjectId}"
+            }
+        }
+    },
+    restore = { saved ->
+        saved.map {
+            when (it) {
+                "subjects" -> ScreenDestination.Subjects
+                "tasks" -> ScreenDestination.Tasks
+                "profile" -> ScreenDestination.Profile
+                "add" -> ScreenDestination.AddSubject
+                "info" -> ScreenDestination.MyInformation
+                "home" -> ScreenDestination.Home
+                else -> ScreenDestination.SubjectDetails(it.removePrefix("subject:").toLong())
+            }
+        }.toMutableStateList()
+    }
+)
+
 @Composable
 fun AppMainScreen(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
-    val backStack = remember { mutableStateListOf<ScreenDestination>(ScreenDestination.Home) }
+    // Saved so rotation or process recreation keeps the current screen
+    val backStack = rememberSaveable(saver = backStackSaver) {
+        mutableStateListOf<ScreenDestination>(ScreenDestination.Home)
+    }
     val currentScreen = backStack.last()
 
     val subjectModels by vm.subjectModels.collectAsState()
@@ -70,13 +105,17 @@ fun AppMainScreen(vm: AppViewModel = viewModel()) {
 
     fun openTasks(subjectId: Long) {
         context.startActivity(
-            Intent(context, TasksActivity::class.java).putExtra("subject_id", subjectId)
+            Intent(context, TasksActivity::class.java)
+                .putExtra("subject_id", subjectId)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION)
         )
     }
 
     fun editSubject(subjectId: Long) {
         context.startActivity(
-            Intent(context, EditSubjectActivity::class.java).putExtra("subject_id", subjectId)
+            Intent(context, EditSubjectActivity::class.java)
+                .putExtra("subject_id", subjectId)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
     }
 
@@ -191,6 +230,7 @@ fun AppMainScreen(vm: AppViewModel = viewModel()) {
                         navigateBack()
                     },
                     onViewTasks = { openTasks(screen.subjectId) },
+                    onNotes = { context.showNotesDialog(screen.subjectId) },
                     modifier = screenModifier
                 )
             }

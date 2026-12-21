@@ -34,6 +34,12 @@ class EditSubjectActivity : AppCompatActivity() {
                 return@launch
             }
             current = subject
+            // After rotation, keep what the user was typing
+            if (savedInstanceState == null) {
+                binding.etSubjectName.setText(subject.name)
+                binding.etStudyGoal.setText(subject.studyGoal.toString())
+            }
+            current = subject
             binding.etSubjectName.setText(subject.name)
             binding.etStudyGoal.setText(subject.studyGoal.toString())
         }
