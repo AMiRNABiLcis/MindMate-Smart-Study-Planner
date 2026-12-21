@@ -2,22 +2,35 @@ package com.example.mindmate
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.mindmate.data.AppDatabase
 import com.example.mindmate.data.FocusRepository
+import com.example.mindmate.data.RoomStudySessionRepository
+import com.example.mindmate.data.RoomSubjectRepository
+import com.example.mindmate.data.RoomTaskRepository
+import com.example.mindmate.data.StudySessionRepository
 import com.example.mindmate.data.Subject
+import com.example.mindmate.data.SubjectRepository
 import com.example.mindmate.data.SubjectWithTasks
 import com.example.mindmate.data.Task
+import com.example.mindmate.data.TaskRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+class AppViewModel(
+    app: Application,
+    private val subjectRepository: SubjectRepository,
+    private val taskRepository: TaskRepository,
+    private val focusRepository: FocusRepository,
+    private val studySessionRepository: StudySessionRepository
+) : AndroidViewModel(app) {
 
     private val session = UserSessionManager(app)
-    private val db = AppDatabase.get(app)
 
     val userId = session.getUserEmail().trim().lowercase()
 
@@ -26,7 +39,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val userEmail: String = session.getUserEmail()
 
     val subjectsWithTasks: StateFlow<List<SubjectWithTasks>> =
-        db.subjectDao().observeSubjectsWithTasks(userId)
+        subjectRepository.observeWithTasks(userId)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val subjectModels: StateFlow<List<SubjectModel>> =
@@ -39,10 +52,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             list.sumOf { it.doneCount } to list.sumOf { it.tasks.size }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0 to 0)
 
-    private val focusRepo = FocusRepository(db.focusSessionDao())
-
     val focusToday: StateFlow<Int> =
-        focusRepo.observeCompletedSince(userId, startOfDay())
+        focusRepository.observeCompletedSince(userId, startOfDay())
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
 //    val focusTotalMinutes: StateFlow<Int> =
@@ -51,37 +62,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addSubject(name: String, tasks: List<TaskDraft> = emptyList()) {
         viewModelScope.launch {
-            val subjectId = db.subjectDao().insert(Subject(name = name.trim(), studyGoal = 100, userId = userId))
+            val subjectId = subjectRepository.add(userId = userId, name = name.trim(), goal = 100)
             for (task in tasks) {
-                db.taskDao().insert(
-                    Task(
-                        subjectId = subjectId,
-                        title = task.title.trim(),
-                        priority = task.priority,
-                        status = task.status,
-                        isDone = task.status == "Done"
-                    )
+                val taskId = taskRepository.add(
+                    subjectId = subjectId,
+                    title = task.title.trim(),
+                    priority = task.priority,
+                    dueDate = null
                 )
+                if (task.status == "Done") {
+                    taskRepository.update(
+                        Task(
+                            id = taskId,
+                            subjectId = subjectId,
+                            title = task.title.trim(),
+                            priority = task.priority,
+                            status = "Done",
+                            isDone = true
+                        )
+                    )
+                }
             }
         }
     }
 
     fun deleteSubject(subject: Subject) {
-        viewModelScope.launch { db.subjectDao().delete(subject) }
+        viewModelScope.launch { subjectRepository.delete(subject) }
     }
 
     fun updateTask(task: Task) {
-        viewModelScope.launch { db.taskDao().update(task) }
+        viewModelScope.launch { taskRepository.update(task) }
     }
 
     fun deleteTask(task: Task) {
-        viewModelScope.launch { db.taskDao().delete(task) }
+        viewModelScope.launch { taskRepository.delete(task) }
     }
 
     fun toggleTaskDone(task: Task, isDone: Boolean) {
         viewModelScope.launch {
             val newStatus = if (isDone) "Done" else if (task.status == "Done") "Pending" else task.status
-            db.taskDao().update(task.copy(isDone = isDone, status = newStatus))
+            taskRepository.update(task.copy(isDone = isDone, status = newStatus))
         }
     }
 
@@ -93,5 +113,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun logout() {
         FocusTimerController.get(getApplication()).stopAndReset()
         session.logout()
+    }
+
+    class Factory(private val app: Application) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            if (modelClass.isAssignableFrom(AppViewModel::class.java)) {
+                val db = AppDatabase.get(app)
+                val subjectRepo = RoomSubjectRepository(db.subjectDao())
+                val taskRepo = RoomTaskRepository(db.taskDao())
+                val focusRepo = FocusRepository(db.focusSessionDao())
+                val studySessionRepo = RoomStudySessionRepository(db.studySessionDao())
+                return AppViewModel(app, subjectRepo, taskRepo, focusRepo, studySessionRepo) as T
+            }
+            throw IllegalArgumentException("Unknown ViewModel class")
+        }
     }
 }

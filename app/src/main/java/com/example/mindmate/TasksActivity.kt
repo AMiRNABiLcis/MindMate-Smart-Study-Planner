@@ -1,7 +1,6 @@
 package com.example.mindmate
 
 import android.os.Bundle
-import android.view.Gravity
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -14,15 +13,19 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.mindmate.data.AppDatabase
+import com.example.mindmate.data.RoomSubjectRepository
+import com.example.mindmate.data.RoomTaskRepository
+import com.example.mindmate.data.SubjectRepository
 import com.example.mindmate.data.Task
+import com.example.mindmate.data.TaskRepository
 import com.example.mindmate.databinding.ActivityTasksBinding
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 class TasksActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityTasksBinding
-    private val db by lazy { AppDatabase.get(this) }
+    private val taskRepository: TaskRepository by lazy { RoomTaskRepository(AppDatabase.get(this).taskDao()) }
+    private val subjectRepository: SubjectRepository by lazy { RoomSubjectRepository(AppDatabase.get(this).subjectDao()) }
     private lateinit var adapter: TaskAdapter
     private var subjectId = -1L
 
@@ -44,7 +47,7 @@ class TasksActivity : AppCompatActivity() {
         adapter = TaskAdapter(
             onToggle = { task, done ->
                 lifecycleScope.launch {
-                    db.taskDao().update(
+                    taskRepository.update(
                         task.copy(isDone = done, status = if (done) "Done" else "Pending")
                     )
                 }
@@ -66,21 +69,22 @@ class TasksActivity : AppCompatActivity() {
         binding.tabOverview.setOnClickListener { finish() }
         binding.tabNotes.setOnClickListener { showNotesDialog(subjectId) }
 
+        val userId = UserSessionManager(this).getUserEmail().trim().lowercase()
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(
-                    db.subjectDao().observeById(subjectId),
-                    db.taskDao().observeBySubject(subjectId)
-                ) { subject, tasks -> subject to tasks }
-                    .collect { (subject, tasks) ->
-                        if (subject == null) {
-                            finish()
-                            return@collect
-                        }
-                        val pct = if (tasks.isEmpty()) 0 else tasks.count { it.isDone } * 100 / tasks.size
-                        binding.tvSubjectHeader.text = "${subject.name}   $pct%"
-                        adapter.submitList(tasks)
+                subjectRepository.observeWithTasks(userId).collect { list ->
+                    val item = list.firstOrNull { it.subject.id == subjectId }
+                    if (item == null) {
+                        finish()
+                        return@collect
                     }
+                    val subject = item.subject
+                    val tasks = item.tasks
+                    val pct = if (tasks.isEmpty()) 0 else tasks.count { it.isDone } * 100 / tasks.size
+                    binding.tvSubjectHeader.text = "${subject.name}   $pct%"
+                    adapter.submitList(tasks)
+                }
             }
         }
     }
@@ -99,16 +103,26 @@ class TasksActivity : AppCompatActivity() {
             return
         }
         val status = binding.spStatus.selectedItem as String
+        val priority = binding.spPriority.selectedItem as String
         lifecycleScope.launch {
-            db.taskDao().insert(
-                Task(
-                    subjectId = subjectId,
-                    title = title,
-                    priority = binding.spPriority.selectedItem as String,
-                    status = status,
-                    isDone = status == "Done"
-                )
+            val taskId = taskRepository.add(
+                subjectId = subjectId,
+                title = title,
+                priority = priority,
+                dueDate = null
             )
+            if (status == "Done") {
+                taskRepository.update(
+                    Task(
+                        id = taskId,
+                        subjectId = subjectId,
+                        title = title,
+                        priority = priority,
+                        status = "Done",
+                        isDone = true
+                    )
+                )
+            }
             binding.etTaskTitle.text.clear()
             binding.spPriority.setSelection(1)
             binding.spStatus.setSelection(0)
@@ -120,7 +134,7 @@ class TasksActivity : AppCompatActivity() {
             .setTitle("Delete task?")
             .setMessage("\"${task.title}\" will be removed.")
             .setPositiveButton("Delete") { _, _ ->
-                lifecycleScope.launch { db.taskDao().delete(task) }
+                lifecycleScope.launch { taskRepository.delete(task) }
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -155,7 +169,7 @@ class TasksActivity : AppCompatActivity() {
                 }
                 val newStatus = spStatus.selectedItem as String
                 lifecycleScope.launch {
-                    db.taskDao().update(
+                    taskRepository.update(
                         task.copy(
                             title = newTitle,
                             priority = spPriority.selectedItem as String,
@@ -168,4 +182,4 @@ class TasksActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .show()
     }
-}
+}

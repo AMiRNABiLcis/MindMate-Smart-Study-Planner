@@ -5,14 +5,17 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.mindmate.data.AppDatabase
+import com.example.mindmate.data.RoomSubjectRepository
 import com.example.mindmate.data.Subject
+import com.example.mindmate.data.SubjectRepository
 import com.example.mindmate.databinding.ActivityEditSubjectBinding
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 class EditSubjectActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityEditSubjectBinding
-    private val db by lazy { AppDatabase.get(this) }
+    private val subjectRepository: SubjectRepository by lazy { RoomSubjectRepository(AppDatabase.get(this).subjectDao()) }
     private var current: Subject? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,8 +30,11 @@ class EditSubjectActivity : AppCompatActivity() {
             return
         }
 
+        val userId = UserSessionManager(this).getUserEmail().trim().lowercase()
+
         lifecycleScope.launch {
-            val subject = db.subjectDao().getById(subjectId)
+            val list = subjectRepository.observeWithTasks(userId).firstOrNull()
+            val subject = list?.firstOrNull { it.subject.id == subjectId }?.subject
             if (subject == null) {
                 finish()
                 return@launch
@@ -39,9 +45,6 @@ class EditSubjectActivity : AppCompatActivity() {
                 binding.etSubjectName.setText(subject.name)
                 binding.etStudyGoal.setText(subject.studyGoal.toString())
             }
-            current = subject
-            binding.etSubjectName.setText(subject.name)
-            binding.etStudyGoal.setText(subject.studyGoal.toString())
         }
 
         binding.btnBack.setOnClickListener { finish() }
@@ -64,7 +67,7 @@ class EditSubjectActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
-            db.subjectDao().update(subject.copy(name = name, studyGoal = goal))
+            subjectRepository.update(subject.copy(name = name, studyGoal = goal))
             Toast.makeText(this@EditSubjectActivity, "Saved", Toast.LENGTH_SHORT).show()
             finish()
         }
