@@ -39,6 +39,9 @@ class EditSubjectActivity : AppCompatActivity() {
                 binding.etSubjectName.setText(subject.name)
                 binding.etStudyGoal.setText(subject.studyGoal.toString())
             }
+            current = subject
+            binding.etSubjectName.setText(subject.name)
+            binding.etStudyGoal.setText(subject.studyGoal.toString())
         }
 
         binding.btnBack.setOnClickListener { finish() }
