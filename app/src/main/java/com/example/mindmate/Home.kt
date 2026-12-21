@@ -40,6 +40,7 @@ fun HomeContent(
     onAddSubjectClick: () -> Unit = {},
     onSeeAllClick: () -> Unit = {},
     onSubjectClick: (SubjectModel) -> Unit = {},
+    onProfileClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -80,6 +81,7 @@ fun HomeContent(
             Box(
                 modifier = Modifier
                     .size(52.dp)
+                    .clickable { onProfileClick() }
                     .clip(androidx.compose.foundation.shape.CircleShape)
                     .background(Color(0xFF284B6E)),
                 contentAlignment = Alignment.Center
