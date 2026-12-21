@@ -43,4 +43,23 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE subjectId = :subjectId ORDER BY createdAt DESC")
     fun observeBySubject(subjectId: Long): Flow<List<Task>>
+
+    @Transaction
+    @Query("SELECT tasks.* FROM tasks INNER JOIN subjects ON tasks.subjectId = subjects.id WHERE subjects.userId = :userId ORDER BY tasks.createdAt DESC")
+    fun observeAllWithSubject(userId: String): Flow<List<TaskWithSubject>>
+}
+
+@Dao
+interface StudySessionDao {
+    @Insert
+    suspend fun insert(session: StudySession): Long
+
+    @Update
+    suspend fun update(session: StudySession)
+
+    @Delete
+    suspend fun delete(session: StudySession)
+
+    @Query("SELECT * FROM study_sessions WHERE userId = :userId AND startTime >= :from AND endTime <= :to ORDER BY startTime ASC")
+    fun observeBetween(userId: String, from: Long, to: Long): Flow<List<StudySession>>
 }

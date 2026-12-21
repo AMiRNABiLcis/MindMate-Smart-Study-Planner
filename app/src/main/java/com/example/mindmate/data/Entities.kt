@@ -11,7 +11,7 @@ import androidx.room.Relation
 data class Subject(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val studyGoal: Int,                       // نسبة الهدف 0..100
+    val studyGoal: Int,
     val createdAt: Long = System.currentTimeMillis(),
     val userId: String = ""
 )
@@ -35,7 +35,8 @@ data class Task(
     val priority: String = "Medium",          // High / Medium / Low
     val status: String = "Pending",           // Pending / In Progress / Done
     val isDone: Boolean = false,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val dueDate: Long? = null
 )
 
 data class SubjectWithTasks(
@@ -46,3 +47,30 @@ data class SubjectWithTasks(
     val doneCount: Int get() = tasks.count { it.isDone }
     val progressPercent: Int get() = if (tasks.isEmpty()) 0 else doneCount * 100 / tasks.size
 }
+
+data class TaskWithSubject(
+    @Embedded val task: Task,
+    @Relation(parentColumn = "subjectId", entityColumn = "id")
+    val subject: Subject
+)
+
+@Entity(
+    tableName = "study_sessions",
+    foreignKeys = [
+        ForeignKey(
+            entity = Subject::class,
+            parentColumns = ["id"],
+            childColumns = ["subjectId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("subjectId"), Index("userId")]
+)
+data class StudySession(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val userId: String,
+    val subjectId: Long,
+    val startTime: Long,
+    val endTime: Long,
+    val status: String = "Scheduled"
+)

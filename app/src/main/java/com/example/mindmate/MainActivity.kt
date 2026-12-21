@@ -74,7 +74,11 @@ private val backStackSaver = listSaver<SnapshotStateList<ScreenDestination>, Str
 )
 
 @Composable
-fun AppMainScreen(vm: AppViewModel = viewModel()) {
+fun AppMainScreen(
+    vm: AppViewModel = viewModel(
+        factory = AppViewModel.Factory(androidx.compose.ui.platform.LocalContext.current.applicationContext as android.app.Application)
+    )
+) {
     val context = LocalContext.current
     // Saved so rotation or process recreation keeps the current screen
     val backStack = rememberSaveable(saver = backStackSaver) {
