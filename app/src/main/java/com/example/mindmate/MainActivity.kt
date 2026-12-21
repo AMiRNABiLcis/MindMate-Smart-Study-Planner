@@ -335,7 +335,7 @@ fun AppMainScreen(
                 onConfirmAction = { chatVm.confirmPendingAction(it) },
                 onClearChat = { chatVm.clearChat() },
                 onBackClick = { navigateBack() },
-                modifier = screenModifier
+                modifier = screenModifier.consumeWindowInsets(innerPadding).imePadding()
             )
 
             ScreenDestination.Profile -> ProfileScreen(
