@@ -98,8 +98,9 @@ class TasksActivity : AppCompatActivity() {
 
     private fun addTask() {
         val title = binding.etTaskTitle.text.toString().trim()
-        if (title.isEmpty()) {
-            binding.etTaskTitle.error = "Enter task title"
+        val titleError = Validators.validateTaskTitle(title)
+        if (titleError != null) {
+            binding.etTaskTitle.error = titleError
             return
         }
         val status = binding.spStatus.selectedItem as String
@@ -163,8 +164,9 @@ class TasksActivity : AppCompatActivity() {
             .setView(container)
             .setPositiveButton("Save") { _, _ ->
                 val newTitle = input.text.toString().trim()
-                if (newTitle.isEmpty()) {
-                    Toast.makeText(this, "Title can't be empty", Toast.LENGTH_SHORT).show()
+                val titleError = Validators.validateTaskTitle(newTitle, "Title can't be empty")
+                if (titleError != null) {
+                    Toast.makeText(this, titleError, Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
                 val newStatus = spStatus.selectedItem as String

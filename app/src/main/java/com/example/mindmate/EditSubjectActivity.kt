@@ -55,16 +55,19 @@ class EditSubjectActivity : AppCompatActivity() {
     private fun saveChanges() {
         val subject = current ?: return
         val name = binding.etSubjectName.text.toString().trim()
-        val goal = binding.etStudyGoal.text.toString().toIntOrNull()
+        val goalText = binding.etStudyGoal.text.toString()
 
-        if (name.isEmpty()) {
-            binding.etSubjectName.error = "Enter the subject name"
+        val nameError = Validators.validateSubjectName(name)
+        if (nameError != null) {
+            binding.etSubjectName.error = nameError
             return
         }
-        if (goal == null || goal !in 0..100) {
-            binding.etStudyGoal.error = "Enter a number from 0 to 100"
+        val goalError = Validators.validateStudyGoal(goalText)
+        if (goalError != null) {
+            binding.etStudyGoal.error = goalError
             return
         }
+        val goal = goalText.trim().toInt()
 
         lifecycleScope.launch {
             subjectRepository.update(subject.copy(name = name, studyGoal = goal))

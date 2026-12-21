@@ -362,7 +362,7 @@ private fun AddTaskDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (title.isBlank()) {
+                    if (Validators.validateTaskTitle(title) != null) {
                         titleError = true
                     } else {
                         onAddTask(TaskDraft(title.trim(), priority, status))

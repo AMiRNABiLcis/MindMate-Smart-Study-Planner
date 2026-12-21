@@ -416,7 +416,7 @@ private fun EditTaskDialog(
             Button(
                 onClick = {
                     val trimmed = title.trim()
-                    if (trimmed.isEmpty()) {
+                    if (Validators.validateTaskTitle(trimmed, "Title cannot be empty") != null) {
                         titleError = true
                     } else {
                         onSave(
@@ -743,7 +743,12 @@ fun MyInformationScreen(
 
         Button(
             onClick = {
-                if (fullName.trim().length < 3) error = "Name must be at least 3 characters"
+                val nameError = Validators.validateFullName(
+                    fullName,
+                    required = false,
+                    tooShortMessage = "Name must be at least 3 characters"
+                )
+                if (nameError != null) error = nameError
                 else { onSaveName(fullName); saved = true }
             },
             modifier = Modifier

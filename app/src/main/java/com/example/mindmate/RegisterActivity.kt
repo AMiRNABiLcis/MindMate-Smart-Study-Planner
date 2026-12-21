@@ -2,7 +2,6 @@ package com.example.mindmate
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Patterns
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -49,25 +48,17 @@ class RegisterActivity : AppCompatActivity() {
         binding.tilConfirmPassword.error = null
 
         // 1. Validate Full Name
-        if (fullName.isEmpty()) {
-            binding.tilFullName.error = "Full Name is required"
-            binding.etFullName.requestFocus()
-            return
-        }
-        if (fullName.length < 3) {
-            binding.tilFullName.error = "Full Name must be at least 3 characters"
+        val fullNameError = Validators.validateFullName(fullName)
+        if (fullNameError != null) {
+            binding.tilFullName.error = fullNameError
             binding.etFullName.requestFocus()
             return
         }
 
         // 2. Validate Email
-        if (email.isEmpty()) {
-            binding.tilEmail.error = "Email address is required"
-            binding.etEmail.requestFocus()
-            return
-        }
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            binding.tilEmail.error = "Please enter a valid email address"
+        val emailError = Validators.validateEmail(email, emptyMessage = "Email address is required")
+        if (emailError != null) {
+            binding.tilEmail.error = emailError
             binding.etEmail.requestFocus()
             return
         }
@@ -78,25 +69,17 @@ class RegisterActivity : AppCompatActivity() {
         }
 
         // 3. Validate Password
-        if (password.isEmpty()) {
-            binding.tilPassword.error = "Password is required"
-            binding.etPassword.requestFocus()
-            return
-        }
-        if (password.length < 6) {
-            binding.tilPassword.error = "Password must be at least 6 characters"
+        val passwordError = Validators.validatePassword(password)
+        if (passwordError != null) {
+            binding.tilPassword.error = passwordError
             binding.etPassword.requestFocus()
             return
         }
 
         // 4. Validate Confirm Password
-        if (confirmPassword.isEmpty()) {
-            binding.tilConfirmPassword.error = "Please confirm your password"
-            binding.etConfirmPassword.requestFocus()
-            return
-        }
-        if (password != confirmPassword) {
-            binding.tilConfirmPassword.error = "Passwords do not match"
+        val confirmError = Validators.validateConfirmPassword(password, confirmPassword)
+        if (confirmError != null) {
+            binding.tilConfirmPassword.error = confirmError
             binding.etConfirmPassword.requestFocus()
             return
         }

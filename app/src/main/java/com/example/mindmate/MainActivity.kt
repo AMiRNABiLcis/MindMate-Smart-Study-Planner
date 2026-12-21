@@ -90,7 +90,6 @@ fun AppMainScreen(
     val subjectsWithTasks by vm.subjectsWithTasks.collectAsState()
     val progress by vm.progress.collectAsState()
     val focusToday by vm.focusToday.collectAsState()
- //   val focusMinutes by vm.focusTotalMinutes.collectAsState()
     var userName by remember { mutableStateOf(vm.userName) }
 
     fun navigateTo(destination: ScreenDestination) {
@@ -195,7 +194,6 @@ fun AppMainScreen(
                 completedTasks = progress.first,
                 totalTasks = progress.second,
                 focusSessionsToday = focusToday,
-             //   focusTotalMinutes = focusMinutes,
                 onFocusClick = { openFocus() },
                 onAddSubjectClick = { navigateTo(ScreenDestination.AddSubject) },
                 onSeeAllClick = { navigateTo(ScreenDestination.Subjects) },
