@@ -45,9 +45,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         focusRepo.observeCompletedSince(userId, startOfDay())
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    val focusTotalMinutes: StateFlow<Int> =
-        focusRepo.observeTotalMinutes(userId)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+//    val focusTotalMinutes: StateFlow<Int> =
+//        focusRepo.observeTotalMinutes(userId)
+//            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     fun addSubject(name: String, tasks: List<TaskDraft> = emptyList()) {
         viewModelScope.launch {

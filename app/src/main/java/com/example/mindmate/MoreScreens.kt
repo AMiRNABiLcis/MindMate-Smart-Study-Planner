@@ -3,9 +3,11 @@ package com.example.mindmate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,8 +76,9 @@ fun TasksHubScreen(
 
     val filteredTasks = remember(selectedFilter, allTaskItems) {
         when (selectedFilter) {
-            "Pending" -> allTaskItems.filter { !it.task.isDone }
-            "Completed" -> allTaskItems.filter { it.task.isDone }
+            "Pending" -> allTaskItems.filter { it.task.status == "Pending" || (!it.task.isDone && it.task.status != "In Progress") }
+            "In Progress" -> allTaskItems.filter { it.task.status == "In Progress" }
+            "Completed" -> allTaskItems.filter { it.task.isDone || it.task.status == "Done" }
             else -> allTaskItems
         }
     }
@@ -103,7 +106,7 @@ fun TasksHubScreen(
     ) {
         Text("All Tasks", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1A1A))
         Spacer(Modifier.height(4.dp))
-        val doneCount = allTaskItems.count { it.task.isDone }
+        val doneCount = allTaskItems.count { it.task.isDone || it.task.status == "Done" }
         Text(
             text = if (allTaskItems.isEmpty()) "No tasks added yet" else "$doneCount of ${allTaskItems.size} tasks completed",
             fontSize = 14.sp,
@@ -112,26 +115,28 @@ fun TasksHubScreen(
         Spacer(Modifier.height(14.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val filters = listOf(
                 "All" to allTaskItems.size,
-                "Pending" to allTaskItems.count { !it.task.isDone },
-                "Completed" to allTaskItems.count { it.task.isDone }
+                "Pending" to allTaskItems.count { it.task.status == "Pending" || (!it.task.isDone && it.task.status != "In Progress") },
+                "In Progress" to allTaskItems.count { it.task.status == "In Progress" },
+                "Completed" to allTaskItems.count { it.task.isDone || it.task.status == "Done" }
             )
             filters.forEach { (label, count) ->
                 val selected = selectedFilter == label
                 Surface(
                     modifier = Modifier
-                        .weight(1f)
                         .clickable { selectedFilter = label },
                     shape = RoundedCornerShape(10.dp),
                     color = if (selected) Color(0xFF284B6E) else Color.White,
                     border = BorderStroke(1.dp, if (selected) Color(0xFF284B6E) else Color(0xFFE0E0E0))
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

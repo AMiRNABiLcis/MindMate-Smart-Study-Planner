@@ -56,7 +56,7 @@ class FocusTimerController private constructor(app: Application) {
                 val left = endAt - SystemClock.elapsedRealtime()
                 if (left <= 0L) break
                 _state.update { it.copy(remainingMs = left) }
-                delay(TICK_MS)
+                delay(TICK_MS)  //200 ms
             }
             onFinished()
         }

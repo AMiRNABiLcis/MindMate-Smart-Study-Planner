@@ -113,7 +113,7 @@ class LoginActivity : AppCompatActivity() {
                     }
 
                     LoginResult.WRONG_PASSWORD -> {
-                        binding.tilPasswordLogin.error = "Incorrect password"
+                        binding.tilPasswordLogin.error = "Incorrect password or Email. Please try again"
                     }
                 }
             },

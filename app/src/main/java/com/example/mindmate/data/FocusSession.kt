@@ -27,6 +27,6 @@ interface FocusSessionDao {
     @Query("SELECT COUNT(*) FROM focus_sessions WHERE userId = :userId AND completedAt >= :since")
     fun observeCountSince(userId: String, since: Long): Flow<Int>
 
-    @Query("SELECT COALESCE(SUM(durationMinutes), 0) FROM focus_sessions WHERE userId = :userId")
-    fun observeTotalMinutes(userId: String): Flow<Int>
+//    @Query("SELECT COALESCE(SUM(durationMinutes), 0) FROM focus_sessions WHERE userId = :userId")
+//    fun observeTotalMinutes(userId: String): Flow<Int>
 }
