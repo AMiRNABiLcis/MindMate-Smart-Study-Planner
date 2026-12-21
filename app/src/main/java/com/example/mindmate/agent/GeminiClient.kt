@@ -121,7 +121,15 @@ class GeminiClient(
                 val fc = part.getAsJsonObject("functionCall")
                 val name = fc.get("name").asString
                 val argsObj = fc.getAsJsonObject("args")
-                toolCalls.add(ToolCall(name = name, arguments = jsonObjectToMap(argsObj)))
+                val thoughtSig = part.get("thoughtSignature")?.asString
+                    ?: part.get("thought_signature")?.asString
+                toolCalls.add(
+                    ToolCall(
+                        name = name,
+                        arguments = jsonObjectToMap(argsObj),
+                        thoughtSignature = thoughtSig
+                    )
+                )
             } else if (part.has("text")) {
                 textParts.add(part.get("text").asString)
             }
@@ -156,12 +164,15 @@ class GeminiClient(
                             addProperty("name", call.name)
                             add("args", gson.toJsonTree(call.arguments))
                         })
+                        if (!call.thoughtSignature.isNullOrBlank()) {
+                            addProperty("thoughtSignature", call.thoughtSignature)
+                        }
                     })
                 }
             })
         }
         is LlmMessage.ToolResult -> JsonObject().apply {
-            addProperty("role", "function")
+            addProperty("role", "user")
             add("parts", JsonArray().apply {
                 add(JsonObject().apply {
                     add("functionResponse", JsonObject().apply {

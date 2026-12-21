@@ -25,7 +25,8 @@ data class ToolDefinition(
  */
 data class ToolCall(
     val name: String,
-    val arguments: Map<String, Any?> = emptyMap()
+    val arguments: Map<String, Any?> = emptyMap(),
+    val thoughtSignature: String? = null
 )
 
 /**

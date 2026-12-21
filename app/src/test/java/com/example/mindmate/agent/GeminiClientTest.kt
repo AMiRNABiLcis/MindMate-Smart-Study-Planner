@@ -74,4 +74,37 @@ class GeminiClientTest {
         val response = client.parseSuccessResponse(json)
         assertEquals(LlmResponse.Text("Done!"), response)
     }
+
+    @Test
+    fun thoughtSignature_isPreservedInRequestBody() {
+        val json = """
+            {
+              "candidates": [{
+                "content": {
+                  "parts": [{
+                    "functionCall": { "name": "get_progress", "args": {} },
+                    "thoughtSignature": "sig-abc-123"
+                  }]
+                }
+              }]
+            }
+        """.trimIndent()
+
+        val parsed = client.parseSuccessResponse(json) as LlmResponse.ToolCalls
+        assertEquals("sig-abc-123", parsed.calls.first().thoughtSignature)
+
+        val body = client.buildRequestBody(
+            systemPrompt = "",
+            messages = listOf(
+                LlmMessage.User("Show progress"),
+                LlmMessage.ModelToolCalls(parsed.calls),
+                LlmMessage.ToolResult("get_progress", "0/0 tasks")
+            ),
+            tools = emptyList()
+        )
+        val contents = body.getAsJsonArray("contents")
+        val modelPart = contents[1].asJsonObject.getAsJsonArray("parts")[0].asJsonObject
+        assertEquals("sig-abc-123", modelPart.get("thoughtSignature").asString)
+        assertEquals("user", contents[2].asJsonObject.get("role").asString)
+    }
 }
