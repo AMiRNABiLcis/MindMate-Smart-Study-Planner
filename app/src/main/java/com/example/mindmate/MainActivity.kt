@@ -237,6 +237,7 @@ fun AppMainScreen(
                 onFocusClick = { openFocus() },
                 onScheduleClick = { navigateTo(ScreenDestination.Schedule) },
                 onAiChatClick = { navigateTo(ScreenDestination.Chat) },
+                onProfileClick = { navigateTo(ScreenDestination.Profile) },
                 onAddSubjectClick = { navigateTo(ScreenDestination.AddSubject) },
                 onSeeAllClick = { navigateTo(ScreenDestination.Subjects) },
                 onSubjectClick = openSubject,
