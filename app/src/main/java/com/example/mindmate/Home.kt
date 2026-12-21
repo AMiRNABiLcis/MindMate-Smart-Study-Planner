@@ -1,6 +1,7 @@
 package com.example.mindmate
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -144,6 +146,7 @@ fun HomeContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
 
     val progressFraction = if (totalTasks > 0) {
         (completedTasks.toFloat() / totalTasks.toFloat()).coerceIn(0f, 1f)
@@ -390,6 +393,28 @@ fun HomeContent(
                     color = Color(0xFF1A1A1A)
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = {
+                val intent = context.packageManager
+                    .getLaunchIntentForPackage("com.example.flutter_app")
+
+                if (intent != null) {
+                    context.startActivity(intent)
+                } else {
+                    Toast.makeText(context, "Flutter app is not installed", Toast.LENGTH_SHORT).show()
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF284B6E))
+        ) {
+            Text(text = "Open Flutter App", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
