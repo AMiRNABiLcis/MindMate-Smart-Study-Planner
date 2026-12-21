@@ -4,6 +4,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Paint
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -31,6 +32,21 @@ class TaskAdapter(
         b.tvStatus.text = task.status
         b.tvPriority.backgroundTintList = ColorStateList.valueOf(priorityColor(task.priority))
         b.tvStatus.backgroundTintList = ColorStateList.valueOf(statusColor(task.status))
+
+        if (task.dueDate != null) {
+            val overdue = ScheduleLogic.isTaskOverdue(task)
+            b.tvDueDate.visibility = View.VISIBLE
+            b.tvDueDate.text = if (overdue) {
+                "Overdue · ${ScheduleLogic.formatDateMillis(task.dueDate)}"
+            } else {
+                "Due ${ScheduleLogic.formatDateMillis(task.dueDate)}"
+            }
+            b.tvDueDate.setTextColor(
+                if (overdue) Color.parseColor("#D32F2F") else Color.parseColor("#64748B")
+            )
+        } else {
+            b.tvDueDate.visibility = View.GONE
+        }
 
         b.tvTitle.paintFlags =
             if (task.isDone) b.tvTitle.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG

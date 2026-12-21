@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +40,8 @@ private sealed class ScreenDestination {
     data object Home : ScreenDestination()
     data object Subjects : ScreenDestination()
     data object Tasks : ScreenDestination()
+    data object Schedule : ScreenDestination()
+    data object Chat : ScreenDestination()
     data object Profile : ScreenDestination()
     data object AddSubject : ScreenDestination()
     data object MyInformation : ScreenDestination()
@@ -51,6 +55,8 @@ private val backStackSaver = listSaver<SnapshotStateList<ScreenDestination>, Str
                 ScreenDestination.Home -> "home"
                 ScreenDestination.Subjects -> "subjects"
                 ScreenDestination.Tasks -> "tasks"
+                ScreenDestination.Schedule -> "schedule"
+                ScreenDestination.Chat -> "chat"
                 ScreenDestination.Profile -> "profile"
                 ScreenDestination.AddSubject -> "add"
                 ScreenDestination.MyInformation -> "info"
@@ -63,6 +69,8 @@ private val backStackSaver = listSaver<SnapshotStateList<ScreenDestination>, Str
             when (it) {
                 "subjects" -> ScreenDestination.Subjects
                 "tasks" -> ScreenDestination.Tasks
+                "schedule" -> ScreenDestination.Schedule
+                "chat" -> ScreenDestination.Chat
                 "profile" -> ScreenDestination.Profile
                 "add" -> ScreenDestination.AddSubject
                 "info" -> ScreenDestination.MyInformation
@@ -80,7 +88,25 @@ fun AppMainScreen(
     )
 ) {
     val context = LocalContext.current
-    // Saved so rotation or process recreation keeps the current screen
+    val appContext = context.applicationContext as android.app.Application
+    val chatVm: ChatViewModel = viewModel(
+        factory = ChatViewModel.Factory(
+            app = appContext,
+            onStartFocus = {
+                withContext(Dispatchers.Main) {
+                    FocusTimerController.get(appContext).apply {
+                        bind(vm.userId)
+                        selectMode(TimerMode.FOCUS)
+                        start()
+                    }
+                    context.startActivity(
+                        Intent(context, FocusActivity::class.java)
+                            .putExtra(FocusActivity.EXTRA_USER_ID, vm.userId)
+                    )
+                }
+            }
+        )
+    )
     val backStack = rememberSaveable(saver = backStackSaver) {
         mutableStateListOf<ScreenDestination>(ScreenDestination.Home)
     }
@@ -90,7 +116,8 @@ fun AppMainScreen(
     val subjectsWithTasks by vm.subjectsWithTasks.collectAsState()
     val progress by vm.progress.collectAsState()
     val focusToday by vm.focusToday.collectAsState()
- //   val focusMinutes by vm.focusTotalMinutes.collectAsState()
+    val studySessions by vm.studySessions.collectAsState()
+    val chatState by chatVm.state.collectAsState()
     var userName by remember { mutableStateOf(vm.userName) }
 
     fun navigateTo(destination: ScreenDestination) {
@@ -177,6 +204,18 @@ fun AppMainScreen(
                     ) { selectBottomTab(ScreenDestination.Tasks) }
 
                     BottomBarItem(
+                        iconRes = R.drawable.ic_schedule,
+                        label = "Schedule",
+                        isSelected = currentScreen == ScreenDestination.Schedule
+                    ) { selectBottomTab(ScreenDestination.Schedule) }
+
+                    BottomBarItem(
+                        iconRes = R.drawable.ic_ai_chat,
+                        label = "AI",
+                        isSelected = currentScreen == ScreenDestination.Chat
+                    ) { selectBottomTab(ScreenDestination.Chat) }
+
+                    BottomBarItem(
                         iconRes = R.drawable.profile,
                         label = "Profile",
                         isSelected = currentScreen == ScreenDestination.Profile ||
@@ -195,8 +234,9 @@ fun AppMainScreen(
                 completedTasks = progress.first,
                 totalTasks = progress.second,
                 focusSessionsToday = focusToday,
-             //   focusTotalMinutes = focusMinutes,
                 onFocusClick = { openFocus() },
+                onScheduleClick = { navigateTo(ScreenDestination.Schedule) },
+                onAiChatClick = { navigateTo(ScreenDestination.Chat) },
                 onAddSubjectClick = { navigateTo(ScreenDestination.AddSubject) },
                 onSeeAllClick = { navigateTo(ScreenDestination.Subjects) },
                 onSubjectClick = openSubject,
@@ -241,9 +281,60 @@ fun AppMainScreen(
 
             ScreenDestination.Tasks -> TasksHubScreen(
                 subjectsWithTasks = subjectsWithTasks,
-                onToggleTask = { task, done -> vm.toggleTaskDone(task, done) },
-                onUpdateTask = { task -> vm.updateTask(task) },
-                onDeleteTask = { task -> vm.deleteTask(task) },
+                onToggleTask = { task, done ->
+                    vm.toggleTaskDone(task, done)
+                    if (done) {
+                        ReminderScheduler.cancelReminder(context, ReminderScheduler.taskWorkName(task.id))
+                    } else if (task.dueDate != null) {
+                        ReminderScheduler.scheduleReminder(
+                            context = context,
+                            uniqueWorkName = ReminderScheduler.taskWorkName(task.id),
+                            title = "Task Due: ${task.title}",
+                            message = "Reminder for your ${task.priority} priority task.",
+                            triggerAtMillis = task.dueDate
+                        )
+                    }
+                },
+                onUpdateTask = { task ->
+                    vm.updateTask(task)
+                    if (task.isDone || task.dueDate == null) {
+                        ReminderScheduler.cancelReminder(context, ReminderScheduler.taskWorkName(task.id))
+                    } else {
+                        ReminderScheduler.scheduleReminder(
+                            context = context,
+                            uniqueWorkName = ReminderScheduler.taskWorkName(task.id),
+                            title = "Task Due: ${task.title}",
+                            message = "Reminder for your ${task.priority} priority task.",
+                            triggerAtMillis = task.dueDate
+                        )
+                    }
+                },
+                onDeleteTask = { task ->
+                    vm.deleteTask(task)
+                    ReminderScheduler.cancelReminder(context, ReminderScheduler.taskWorkName(task.id))
+                },
+                modifier = screenModifier
+            )
+
+            ScreenDestination.Schedule -> ScheduleScreen(
+                userName = userName,
+                subjectsWithTasks = subjectsWithTasks,
+                sessions = studySessions,
+                onScheduleSession = { subjectId, startTime, endTime ->
+                    vm.addStudySession(subjectId, startTime, endTime)
+                },
+                onUpdateStatus = { session, status ->
+                    vm.updateStudySessionStatus(session, status)
+                },
+                modifier = screenModifier
+            )
+
+            ScreenDestination.Chat -> ChatScreen(
+                state = chatState,
+                onSendMessage = { chatVm.sendMessage(it) },
+                onConfirmAction = { chatVm.confirmPendingAction(it) },
+                onClearChat = { chatVm.clearChat() },
+                onBackClick = { navigateBack() },
                 modifier = screenModifier
             )
 

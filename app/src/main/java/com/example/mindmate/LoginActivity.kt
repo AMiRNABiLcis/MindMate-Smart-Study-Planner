@@ -2,7 +2,6 @@ package com.example.mindmate
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Patterns
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -59,23 +58,15 @@ class LoginActivity : AppCompatActivity() {
         binding.tilEmailLogin.error = null
         binding.tilPasswordLogin.error = null
 
-        if (email.isEmpty()) {
-            binding.tilEmailLogin.error = "Email is required"
+        val emailError = Validators.validateEmail(email)
+        if (emailError != null) {
+            binding.tilEmailLogin.error = emailError
             binding.etEmailLogin.requestFocus()
             return
         }
-        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
-            binding.tilEmailLogin.error = "Please enter a valid email address"
-            binding.etEmailLogin.requestFocus()
-            return
-        }
-        if (password.isEmpty()) {
-            binding.tilPasswordLogin.error = "Password is required"
-            binding.etPasswordLogin.requestFocus()
-            return
-        }
-        if (password.length < 6) {
-            binding.tilPasswordLogin.error = "Password must be at least 6 characters"
+        val passwordError = Validators.validatePassword(password)
+        if (passwordError != null) {
+            binding.tilPasswordLogin.error = passwordError
             binding.etPasswordLogin.requestFocus()
             return
         }

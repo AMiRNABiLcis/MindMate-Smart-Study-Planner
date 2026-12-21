@@ -26,111 +26,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-class HomeActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = Color(0xFFF8F9FA)
-            ) {
-                MainShellScreen()
-            }
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun MainShellScreen(
-    subjectsList: List<SubjectModel> = emptyList(),
-    completedTasks: Int = 0,
-    totalTasks: Int = 0,
-    initialTab: Int = 0,
-    onAddSubjectClick: () -> Unit = {},
-    onSubjectClick: (SubjectModel) -> Unit = {}
-) {
-    var selectedTab by remember { mutableIntStateOf(initialTab) }
-
-    Scaffold(
-        bottomBar = {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(70.dp),
-                color = Color.White,
-                shadowElevation = 8.dp
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BottomBarItem(
-                        iconRes = R.drawable.home,
-                        label = "Home",
-                        isSelected = selectedTab == 0
-                    ) { selectedTab = 0 }
-
-                    BottomBarItem(
-                        iconRes = R.drawable.subjects,
-                        label = "Subjects",
-                        isSelected = selectedTab == 1
-                    ) { selectedTab = 1 }
-
-                    BottomBarItem(
-                        iconRes = R.drawable.tasks,
-                        label = "Tasks",
-                        isSelected = selectedTab == 2
-                    ) { selectedTab = 2 }
-
-                    BottomBarItem(
-                        iconRes = R.drawable.profile,
-                        label = "Profile",
-                        isSelected = selectedTab == 3
-                    ) { selectedTab = 3 }
-                }
-            }
-        },
-        containerColor = Color(0xFFF8F9FA)
-    ) { innerPadding ->
-        when (selectedTab) {
-            0 -> HomeContent(
-                subjectsList = subjectsList,
-                completedTasks = completedTasks,
-                totalTasks = totalTasks,
-                onAddSubjectClick = onAddSubjectClick,
-                onSeeAllClick = { selectedTab = 1 },
-                onSubjectClick = onSubjectClick,
-                modifier = Modifier.padding(innerPadding)
-            )
-            1 -> SubjectsContent(
-                subjectsList = subjectsList,
-                onAddSubjectClick = onAddSubjectClick,
-                onSubjectClick = onSubjectClick,
-                onBackClick = { selectedTab = 0 },
-                modifier = Modifier.padding(innerPadding)
-            )
-            2 -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "Tasks Screen", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
-            3 -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "Profile Screen", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
 @Composable
 fun HomeContent(
     subjectsList: List<SubjectModel> = emptyList(),
@@ -140,6 +35,8 @@ fun HomeContent(
     focusSessionsToday: Int = 0,
     focusTotalMinutes: Int = 0,
     onFocusClick: () -> Unit = {},
+    onScheduleClick: () -> Unit = {},
+    onAiChatClick: () -> Unit = {},
     onAddSubjectClick: () -> Unit = {},
     onSeeAllClick: () -> Unit = {},
     onSubjectClick: (SubjectModel) -> Unit = {},
@@ -300,6 +197,72 @@ fun HomeContent(
             }
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onScheduleClick() },
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFF8AA8C7)),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_schedule),
+                        contentDescription = "Schedule",
+                        tint = Color(0xFF284B6E),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Schedule",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1A1A1A)
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onAiChatClick() },
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFE3F2FD),
+                border = BorderStroke(1.dp, Color(0xFF2196F3)),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_ai_chat),
+                        contentDescription = "AI Assistant",
+                        tint = Color(0xFF1976D2),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "AI Assistant",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1976D2)
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(
@@ -439,8 +402,9 @@ fun BottomBarItem(iconRes: Int, label: String, isSelected: Boolean, onClick: () 
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             color = color,
+            maxLines = 1,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
     }

@@ -2,8 +2,11 @@ package com.example.mindmate
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Base64
 import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 class UserSessionManager(context: Context) {
 
@@ -16,14 +19,58 @@ class UserSessionManager(context: Context) {
         private const val KEY_CURRENT_NAME = "current_user_name"
         private const val KEY_CURRENT_EMAIL = "current_user_email"
 
+        private const val PBKDF2_PREFIX = "pbkdf2:"
+        private const val PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256"
+        private const val PBKDF2_ITERATIONS = 10_000
+        private const val PBKDF2_KEY_BITS = 256
+        private const val SALT_BYTES = 16
+
         private fun nameKey(email: String) = "user_${email.trim().lowercase()}_name"
         private fun hashKey(email: String) = "user_${email.trim().lowercase()}_hash"
     }
 
     private fun hashPassword(password: String): String {
+        val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
+        val derived = pbkdf2(password, salt, PBKDF2_ITERATIONS, PBKDF2_KEY_BITS)
+        val encoder = Base64.getEncoder()
+        return "$PBKDF2_PREFIX$PBKDF2_ITERATIONS:${encoder.encodeToString(salt)}:${encoder.encodeToString(derived)}"
+    }
+
+    private fun pbkdf2(password: String, salt: ByteArray, iterations: Int, keyBits: Int): ByteArray {
+        val spec = PBEKeySpec(password.toCharArray(), salt, iterations, keyBits)
+        return try {
+            SecretKeyFactory.getInstance(PBKDF2_ALGORITHM).generateSecret(spec).encoded
+        } finally {
+            spec.clearPassword()
+        }
+    }
+
+    private fun legacySha256(password: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val hashBytes = digest.digest(password.toByteArray(Charsets.UTF_8))
-        return Base64.encodeToString(hashBytes, Base64.NO_WRAP)
+        return Base64.getEncoder().encodeToString(hashBytes)
+    }
+
+    private fun verifyPassword(password: String, storedHash: String): Boolean {
+        if (!storedHash.startsWith(PBKDF2_PREFIX)) {
+            return MessageDigest.isEqual(
+                legacySha256(password).toByteArray(Charsets.UTF_8),
+                storedHash.toByteArray(Charsets.UTF_8)
+            )
+        }
+        val parts = storedHash.removePrefix(PBKDF2_PREFIX).split(":")
+        if (parts.size != 3) return false
+        val iterations = parts[0].toIntOrNull() ?: return false
+        if (iterations <= 0) return false
+        return try {
+            val decoder = Base64.getDecoder()
+            val salt = decoder.decode(parts[1])
+            val expected = decoder.decode(parts[2])
+            val actual = pbkdf2(password, salt, iterations, expected.size * 8)
+            MessageDigest.isEqual(actual, expected)
+        } catch (_: IllegalArgumentException) {
+            false
+        }
     }
 
     fun registerUser(name: String, email: String, password: String) {
@@ -48,7 +95,7 @@ class UserSessionManager(context: Context) {
             storedHash == null -> {
                 LoginResult.EMAIL_NOT_FOUND
             }
-            hashPassword(password) != storedHash -> {
+            !verifyPassword(password, storedHash) -> {
                 LoginResult.WRONG_PASSWORD
             }
             else -> {
