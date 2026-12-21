@@ -81,8 +81,8 @@ fun HomeContent(
             Box(
                 modifier = Modifier
                     .size(52.dp)
-                    .clickable { onProfileClick() }
                     .clip(androidx.compose.foundation.shape.CircleShape)
+                    .clickable { onProfileClick() }
                     .background(Color(0xFF284B6E)),
                 contentAlignment = Alignment.Center
             ) {
