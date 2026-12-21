@@ -7,16 +7,15 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 
-/** جدول المواد */
 @Entity(tableName = "subjects")
 data class Subject(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val studyGoal: Int,                       // نسبة الهدف 0..100
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val userId: String = ""
 )
 
-/** جدول التاسكات: كل تاسك تابع لمادة (علاقة one-to-many) */
 @Entity(
     tableName = "tasks",
     foreignKeys = [
@@ -24,7 +23,7 @@ data class Subject(
             entity = Subject::class,
             parentColumns = ["id"],
             childColumns = ["subjectId"],
-            onDelete = ForeignKey.CASCADE      // لو اتمسحت المادة، تاسكاتها تتمسح
+            onDelete = ForeignKey.CASCADE
         )
     ],
     indices = [Index("subjectId")]
@@ -39,9 +38,11 @@ data class Task(
     val createdAt: Long = System.currentTimeMillis()
 )
 
-/** مادة + كل تاسكاتها في استعلام واحد */
 data class SubjectWithTasks(
     @Embedded val subject: Subject,
     @Relation(parentColumn = "id", entityColumn = "subjectId")
     val tasks: List<Task>
-)
+) {
+    val doneCount: Int get() = tasks.count { it.isDone }
+    val progressPercent: Int get() = if (tasks.isEmpty()) 0 else doneCount * 100 / tasks.size
+}
