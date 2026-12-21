@@ -35,6 +35,8 @@ fun HomeContent(
     focusSessionsToday: Int = 0,
     focusTotalMinutes: Int = 0,
     onFocusClick: () -> Unit = {},
+    onScheduleClick: () -> Unit = {},
+    onAiChatClick: () -> Unit = {},
     onAddSubjectClick: () -> Unit = {},
     onSeeAllClick: () -> Unit = {},
     onSubjectClick: (SubjectModel) -> Unit = {},
@@ -195,6 +197,72 @@ fun HomeContent(
             }
         }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onScheduleClick() },
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFF8AA8C7)),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_schedule),
+                        contentDescription = "Schedule",
+                        tint = Color(0xFF284B6E),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Schedule",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1A1A1A)
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onAiChatClick() },
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFE3F2FD),
+                border = BorderStroke(1.dp, Color(0xFF2196F3)),
+                shadowElevation = 2.dp
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_ai_chat),
+                        contentDescription = "AI Assistant",
+                        tint = Color(0xFF1976D2),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "AI Assistant",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1976D2)
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(24.dp))
 
         Row(
@@ -334,8 +402,9 @@ fun BottomBarItem(iconRes: Int, label: String, isSelected: Boolean, onClick: () 
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             color = color,
+            maxLines = 1,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
     }

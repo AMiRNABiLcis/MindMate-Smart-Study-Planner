@@ -1,7 +1,9 @@
 package com.example.mindmate
 
+import android.app.DatePickerDialog
 import android.os.Bundle
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
@@ -20,6 +22,7 @@ import com.example.mindmate.data.Task
 import com.example.mindmate.data.TaskRepository
 import com.example.mindmate.databinding.ActivityTasksBinding
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 class TasksActivity : AppCompatActivity() {
 
@@ -28,6 +31,7 @@ class TasksActivity : AppCompatActivity() {
     private val subjectRepository: SubjectRepository by lazy { RoomSubjectRepository(AppDatabase.get(this).subjectDao()) }
     private lateinit var adapter: TaskAdapter
     private var subjectId = -1L
+    private var selectedDueDate: Long? = null
 
     private val priorities = listOf("High", "Medium", "Low")
     private val statuses = listOf("Pending", "In Progress", "Done")
@@ -47,9 +51,19 @@ class TasksActivity : AppCompatActivity() {
         adapter = TaskAdapter(
             onToggle = { task, done ->
                 lifecycleScope.launch {
-                    taskRepository.update(
-                        task.copy(isDone = done, status = if (done) "Done" else "Pending")
-                    )
+                    val updated = task.copy(isDone = done, status = if (done) "Done" else "Pending")
+                    taskRepository.update(updated)
+                    if (done) {
+                        ReminderScheduler.cancelReminder(this@TasksActivity, ReminderScheduler.taskWorkName(task.id))
+                    } else if (updated.dueDate != null) {
+                        ReminderScheduler.scheduleReminder(
+                            context = this@TasksActivity,
+                            uniqueWorkName = ReminderScheduler.taskWorkName(updated.id),
+                            title = "Task Due: ${updated.title}",
+                            message = "Reminder for your ${updated.priority} priority task.",
+                            triggerAtMillis = updated.dueDate
+                        )
+                    }
                 }
             },
             onEdit = ::showEditDialog,
@@ -60,11 +74,24 @@ class TasksActivity : AppCompatActivity() {
 
         binding.spPriority.adapter =
             ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, priorities)
-        binding.spPriority.setSelection(1) // Medium
+        binding.spPriority.setSelection(1)
         binding.spStatus.adapter =
             ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, statuses)
 
         binding.btnBack.setOnClickListener { finish() }
+        binding.btnDueDate.setOnClickListener {
+            pickDueDate(selectedDueDate) { picked ->
+                selectedDueDate = picked
+                binding.btnDueDate.text = picked?.let {
+                    "Due: ${ScheduleLogic.formatDateMillis(it)}"
+                } ?: getString(R.string.set_due_date)
+            }
+        }
+        binding.btnDueDate.setOnLongClickListener {
+            selectedDueDate = null
+            binding.btnDueDate.text = getString(R.string.set_due_date)
+            true
+        }
         binding.btnAddTask.setOnClickListener { addTask() }
         binding.tabOverview.setOnClickListener { finish() }
         binding.tabNotes.setOnClickListener { showNotesDialog(subjectId) }
@@ -89,11 +116,29 @@ class TasksActivity : AppCompatActivity() {
         }
     }
 
-    // Tabs switch without the screen slide animation
     override fun finish() {
         super.finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
+    }
+
+    private fun pickDueDate(current: Long?, onSelected: (Long?) -> Unit) {
+        val cal = Calendar.getInstance().apply {
+            current?.let { timeInMillis = it }
+        }
+        DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                val picked = Calendar.getInstance().apply {
+                    set(year, month, day, 23, 59, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                onSelected(picked.timeInMillis)
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
     }
 
     private fun addTask() {
@@ -105,12 +150,13 @@ class TasksActivity : AppCompatActivity() {
         }
         val status = binding.spStatus.selectedItem as String
         val priority = binding.spPriority.selectedItem as String
+        val dueDate = selectedDueDate
         lifecycleScope.launch {
             val taskId = taskRepository.add(
                 subjectId = subjectId,
                 title = title,
                 priority = priority,
-                dueDate = null
+                dueDate = dueDate
             )
             if (status == "Done") {
                 taskRepository.update(
@@ -120,13 +166,24 @@ class TasksActivity : AppCompatActivity() {
                         title = title,
                         priority = priority,
                         status = "Done",
-                        isDone = true
+                        isDone = true,
+                        dueDate = dueDate
                     )
+                )
+            } else if (dueDate != null) {
+                ReminderScheduler.scheduleReminder(
+                    context = this@TasksActivity,
+                    uniqueWorkName = ReminderScheduler.taskWorkName(taskId),
+                    title = "Task Due: $title",
+                    message = "Reminder for your $priority priority task.",
+                    triggerAtMillis = dueDate
                 )
             }
             binding.etTaskTitle.text.clear()
             binding.spPriority.setSelection(1)
             binding.spStatus.setSelection(0)
+            selectedDueDate = null
+            binding.btnDueDate.text = getString(R.string.set_due_date)
         }
     }
 
@@ -135,7 +192,10 @@ class TasksActivity : AppCompatActivity() {
             .setTitle("Delete task?")
             .setMessage("\"${task.title}\" will be removed.")
             .setPositiveButton("Delete") { _, _ ->
-                lifecycleScope.launch { taskRepository.delete(task) }
+                lifecycleScope.launch {
+                    taskRepository.delete(task)
+                    ReminderScheduler.cancelReminder(this@TasksActivity, ReminderScheduler.taskWorkName(task.id))
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -152,12 +212,29 @@ class TasksActivity : AppCompatActivity() {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, statuses)
             setSelection(statuses.indexOf(task.status).coerceAtLeast(0))
         }
+        var dialogDueDate = task.dueDate
+        val btnDialogDueDate = Button(this).apply {
+            text = dialogDueDate?.let { "Due: ${ScheduleLogic.formatDateMillis(it)}" } ?: "Set Due Date (Optional)"
+            isAllCaps = false
+            setOnClickListener {
+                pickDueDate(dialogDueDate) { picked ->
+                    dialogDueDate = picked
+                    text = picked?.let { "Due: ${ScheduleLogic.formatDateMillis(it)}" } ?: "Set Due Date (Optional)"
+                }
+            }
+            setOnLongClickListener {
+                dialogDueDate = null
+                text = "Set Due Date (Optional)"
+                true
+            }
+        }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, 0)
             addView(input, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(spPriority, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             addView(spStatus, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            addView(btnDialogDueDate, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         AlertDialog.Builder(this)
             .setTitle("Edit task")
@@ -170,15 +247,26 @@ class TasksActivity : AppCompatActivity() {
                     return@setPositiveButton
                 }
                 val newStatus = spStatus.selectedItem as String
+                val updated = task.copy(
+                    title = newTitle,
+                    priority = spPriority.selectedItem as String,
+                    status = newStatus,
+                    isDone = newStatus == "Done",
+                    dueDate = dialogDueDate
+                )
                 lifecycleScope.launch {
-                    taskRepository.update(
-                        task.copy(
-                            title = newTitle,
-                            priority = spPriority.selectedItem as String,
-                            status = newStatus,
-                            isDone = newStatus == "Done"
+                    taskRepository.update(updated)
+                    if (updated.isDone || dialogDueDate == null) {
+                        ReminderScheduler.cancelReminder(this@TasksActivity, ReminderScheduler.taskWorkName(updated.id))
+                    } else {
+                        ReminderScheduler.scheduleReminder(
+                            context = this@TasksActivity,
+                            uniqueWorkName = ReminderScheduler.taskWorkName(updated.id),
+                            title = "Task Due: ${updated.title}",
+                            message = "Reminder for your ${updated.priority} priority task.",
+                            triggerAtMillis = dialogDueDate!!
                         )
-                    )
+                    }
                 }
             }
             .setNegativeButton("Cancel", null)

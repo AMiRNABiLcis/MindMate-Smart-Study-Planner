@@ -1,14 +1,12 @@
 package com.example.mindmate
 
-/**
- * Shared pure-Kotlin input validation rules used across authentication, subject, and task forms.
- */
 object Validators {
 
     private const val MIN_PASSWORD_LENGTH = 6
     private const val MIN_NAME_LENGTH = 3
     private const val MIN_STUDY_GOAL = 0
     private const val MAX_STUDY_GOAL = 100
+    private const val MAX_SESSION_DURATION_MS = 12L * 60L * 60L * 1000L
 
     private val EMAIL_REGEX = Regex(
         "^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
@@ -62,4 +60,11 @@ object Validators {
 
     fun validateTaskTitle(title: String, emptyMessage: String = "Enter task title"): String? =
         if (title.trim().isEmpty()) emptyMessage else null
+
+    fun validateTimeRange(startTime: Long, endTime: Long): String? = when {
+        startTime <= 0L || endTime <= 0L -> "Select valid start and end times"
+        endTime <= startTime -> "End time must be after start time"
+        endTime - startTime > MAX_SESSION_DURATION_MS -> "Study session cannot exceed 12 hours"
+        else -> null
+    }
 }

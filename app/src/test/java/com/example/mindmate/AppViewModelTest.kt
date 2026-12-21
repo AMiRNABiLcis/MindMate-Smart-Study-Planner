@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import com.example.mindmate.data.FocusRepository
+import com.example.mindmate.data.StudySession
 import com.example.mindmate.data.StudySessionRepository
 import com.example.mindmate.data.Subject
 import com.example.mindmate.data.SubjectRepository
@@ -69,6 +70,7 @@ class AppViewModelTest {
     )
     private lateinit var subjectsFlow: MutableStateFlow<List<SubjectWithTasks>>
     private lateinit var focusFlow: MutableStateFlow<Int>
+    private lateinit var sessionsFlow: MutableStateFlow<List<StudySession>>
     private lateinit var viewModel: AppViewModel
 
     @Before
@@ -90,9 +92,12 @@ class AppViewModelTest {
 
         subjectsFlow = MutableStateFlow(emptyList())
         focusFlow = MutableStateFlow(0)
+        sessionsFlow = MutableStateFlow(emptyList())
 
         whenever(subjectRepository.observeWithTasks("student@test.com")).thenReturn(subjectsFlow)
         whenever(focusRepository.observeCompletedSince(eq("student@test.com"), any())).thenReturn(focusFlow)
+        whenever(studySessionRepository.observeBetween("student@test.com", 0L, Long.MAX_VALUE))
+            .thenReturn(sessionsFlow)
 
         viewModel = AppViewModel(
             app = mockApp,
@@ -166,19 +171,19 @@ class AppViewModelTest {
     @Test
     fun addSubject_createsSubjectAndTasks_andMarksDoneTasks() = runTest {
         whenever(subjectRepository.add("student@test.com", "Algorithms", 100)).thenReturn(7L)
-        whenever(taskRepository.add(7L, "Read Ch 1", "High", null)).thenReturn(101L)
+        whenever(taskRepository.add(7L, "Read Ch 1", "High", 1234L)).thenReturn(101L)
         whenever(taskRepository.add(7L, "Quiz 1", "Low", null)).thenReturn(102L)
 
         viewModel.addSubject(
             "  Algorithms  ",
             listOf(
-                TaskDraft("  Read Ch 1 ", priority = "High", status = "Pending"),
-                TaskDraft("Quiz 1", priority = "Low", status = "Done")
+                TaskDraft("  Read Ch 1 ", priority = "High", status = "Pending", dueDate = 1234L),
+                TaskDraft("Quiz 1", priority = "Low", status = "Done", dueDate = null)
             )
         )
 
         verify(subjectRepository).add("student@test.com", "Algorithms", 100)
-        verify(taskRepository).add(7L, "Read Ch 1", "High", null)
+        verify(taskRepository).add(7L, "Read Ch 1", "High", 1234L)
         verify(taskRepository).add(7L, "Quiz 1", "Low", null)
         verify(taskRepository, times(1)).update(
             argThat {
@@ -187,9 +192,41 @@ class AppViewModelTest {
                     title == "Quiz 1" &&
                     priority == "Low" &&
                     status == "Done" &&
-                    isDone
+                    isDone &&
+                    dueDate == null
             }
         )
+    }
+
+    @Test
+    fun studySessions_addAndUpdateStatus_delegateToStudySessionRepository() = runTest {
+        val session = StudySession(
+            id = 5L,
+            userId = "student@test.com",
+            subjectId = 2L,
+            startTime = 1_000L,
+            endTime = 2_000L,
+            status = "Scheduled"
+        )
+        sessionsFlow.value = listOf(session)
+        val job = backgroundScope.launch(testDispatcher) { viewModel.studySessions.collect {} }
+
+        assertEquals(listOf(session), viewModel.studySessions.value)
+
+        viewModel.addStudySession(2L, 3_000L, 4_000L)
+        verify(studySessionRepository).add(
+            StudySession(
+                userId = "student@test.com",
+                subjectId = 2L,
+                startTime = 3_000L,
+                endTime = 4_000L,
+                status = "Scheduled"
+            )
+        )
+
+        viewModel.updateStudySessionStatus(session, "Completed")
+        verify(studySessionRepository).update(session.copy(status = "Completed"))
+        job.cancel()
     }
 
     @Test

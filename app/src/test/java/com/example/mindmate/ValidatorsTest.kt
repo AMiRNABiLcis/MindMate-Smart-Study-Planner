@@ -44,7 +44,10 @@ class ValidatorsTest {
         assertEquals("Full Name is required", Validators.validateFullName("   "))
         assertEquals("Full Name must be at least 3 characters", Validators.validateFullName("Al"))
         assertEquals("Full Name must be at least 3 characters", Validators.validateFullName("  Al  "))
-        assertEquals("Name must be at least 3 characters", Validators.validateFullName("", required = false, tooShortMessage = "Name must be at least 3 characters"))
+        assertEquals(
+            "Name must be at least 3 characters",
+            Validators.validateFullName("", required = false, tooShortMessage = "Name must be at least 3 characters")
+        )
         assertNull(Validators.validateFullName("Ali"))
         assertNull(Validators.validateFullName("Amir Nabil"))
     }
@@ -72,5 +75,15 @@ class ValidatorsTest {
         assertEquals("Enter task title", Validators.validateTaskTitle(""))
         assertEquals("Title cannot be empty", Validators.validateTaskTitle("   ", "Title cannot be empty"))
         assertNull(Validators.validateTaskTitle("Read Chapter 3"))
+    }
+
+    @Test
+    fun validateTimeRange_rejectsInvalidEqualReversedOrTooLongRanges() {
+        assertNotNull(Validators.validateTimeRange(0L, 1_000L))
+        assertNotNull(Validators.validateTimeRange(1_000L, 0L))
+        assertNotNull(Validators.validateTimeRange(5_000L, 5_000L))
+        assertNotNull(Validators.validateTimeRange(5_000L, 4_000L))
+        assertNotNull(Validators.validateTimeRange(1_000L, 1_000L + 13L * 60L * 60L * 1000L))
+        assertNull(Validators.validateTimeRange(1_000L, 3_601_000L))
     }
 }
