@@ -87,7 +87,7 @@
         android:background="@drawable/bg_btn_outline_blue"
         android:text="@string/save_changes"
         android:textAllCaps="false"
-        android:textColor="@color/black"
+        android:textColor="@color/white"
         android:textSize="18sp"
         android:textStyle="bold"
         app:layout_constraintEnd_toEndOf="parent"

@@ -454,6 +454,7 @@ fun SubjectDetailsScreen(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onViewTasks: () -> Unit,
+    onNotes: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (data == null) {
@@ -513,7 +514,10 @@ fun SubjectDetailsScreen(
                 "Tasks", fontWeight = FontWeight.Bold, color = Color(0xFF7B68C8), fontSize = 16.sp,
                 modifier = Modifier.clickable { onViewTasks() }
             )
-            Text("Notes", fontWeight = FontWeight.Bold, color = Color(0xFFBDB5E6), fontSize = 16.sp)
+            Text(
+                "Notes", fontWeight = FontWeight.Bold, color = Color(0xFF7B68C8), fontSize = 16.sp,
+                modifier = Modifier.clickable { onNotes() }
+            )
         }
         HorizontalDivider(Modifier.padding(top = 6.dp), color = Color(0xFFE0E0E0))
 
@@ -544,6 +548,11 @@ fun SubjectDetailsScreen(
                         Text(
                             "${data.doneCount}/${data.tasks.size} Task",
                             fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Blue
+                        )
+                        val goal = data.subject.studyGoal
+                        Text(
+                            if (data.tasks.isNotEmpty() && pct >= goal) "Goal $goal% reached" else "Goal: $goal%",
+                            fontSize = 14.sp, color = Color(0xFF7A7A7A)
                         )
                     }
                 }
