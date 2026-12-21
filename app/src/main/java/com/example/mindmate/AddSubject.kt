@@ -1,5 +1,6 @@
 package com.example.mindmate
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,16 +18,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Calendar
 
 data class TaskDraft(
     val title: String,
     val priority: String = "Medium",
-    val status: String = "Pending"
+    val status: String = "Pending",
+    val dueDate: Long? = null
 )
 
 @Composable
@@ -197,8 +201,9 @@ fun AddSubjectScreen(
                                     color = Color(0xFF1A1A1A)
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
+                                val dueSuffix = task.dueDate?.let { " · Due ${ScheduleLogic.formatDateMillis(it)}" }.orEmpty()
                                 Text(
-                                    text = "${task.priority} · ${task.status}",
+                                    text = "${task.priority} · ${task.status}$dueSuffix",
                                     fontSize = 12.sp,
                                     color = Color(0xFF7A7A7A)
                                 )
@@ -251,13 +256,34 @@ private fun AddTaskDialog(
     onDismiss: () -> Unit,
     onAddTask: (TaskDraft) -> Unit
 ) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("Medium") }
     var status by remember { mutableStateOf("Pending") }
+    var dueDate by remember { mutableStateOf<Long?>(null) }
     var titleError by remember { mutableStateOf(false) }
 
     val priorities = listOf("High", "Medium", "Low")
     val statuses = listOf("Pending", "In Progress", "Done")
+
+    fun openDueDatePicker() {
+        val cal = Calendar.getInstance().apply {
+            dueDate?.let { timeInMillis = it }
+        }
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val picked = Calendar.getInstance().apply {
+                    set(year, month, day, 23, 59, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                dueDate = picked.timeInMillis
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -357,15 +383,41 @@ private fun AddTaskDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text("Due Date", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1A1A))
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { openDueDatePicker() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = dueDate?.let { ScheduleLogic.formatDateMillis(it) } ?: "Set due date",
+                            fontSize = 13.sp
+                        )
+                    }
+                    if (dueDate != null) {
+                        TextButton(onClick = { dueDate = null }) {
+                            Text("Clear", color = Color(0xFFD32F2F))
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (title.isBlank()) {
+                    if (Validators.validateTaskTitle(title) != null) {
                         titleError = true
                     } else {
-                        onAddTask(TaskDraft(title.trim(), priority, status))
+                        onAddTask(TaskDraft(title.trim(), priority, status, dueDate))
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6BA4E7))

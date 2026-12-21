@@ -10,6 +10,7 @@ import com.example.mindmate.data.FocusRepository
 import com.example.mindmate.data.RoomStudySessionRepository
 import com.example.mindmate.data.RoomSubjectRepository
 import com.example.mindmate.data.RoomTaskRepository
+import com.example.mindmate.data.StudySession
 import com.example.mindmate.data.StudySessionRepository
 import com.example.mindmate.data.Subject
 import com.example.mindmate.data.SubjectRepository
@@ -56,9 +57,9 @@ class AppViewModel(
         focusRepository.observeCompletedSince(userId, startOfDay())
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-//    val focusTotalMinutes: StateFlow<Int> =
-//        focusRepo.observeTotalMinutes(userId)
-//            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val studySessions: StateFlow<List<StudySession>> =
+        studySessionRepository.observeBetween(userId, 0L, Long.MAX_VALUE)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun addSubject(name: String, tasks: List<TaskDraft> = emptyList()) {
         viewModelScope.launch {
@@ -68,7 +69,7 @@ class AppViewModel(
                     subjectId = subjectId,
                     title = task.title.trim(),
                     priority = task.priority,
-                    dueDate = null
+                    dueDate = task.dueDate
                 )
                 if (task.status == "Done") {
                     taskRepository.update(
@@ -78,11 +79,32 @@ class AppViewModel(
                             title = task.title.trim(),
                             priority = task.priority,
                             status = "Done",
-                            isDone = true
+                            isDone = true,
+                            dueDate = task.dueDate
                         )
                     )
                 }
             }
+        }
+    }
+
+    fun addStudySession(subjectId: Long, startTime: Long, endTime: Long) {
+        viewModelScope.launch {
+            studySessionRepository.add(
+                StudySession(
+                    userId = userId,
+                    subjectId = subjectId,
+                    startTime = startTime,
+                    endTime = endTime,
+                    status = "Scheduled"
+                )
+            )
+        }
+    }
+
+    fun updateStudySessionStatus(session: StudySession, status: String) {
+        viewModelScope.launch {
+            studySessionRepository.update(session.copy(status = status))
         }
     }
 

@@ -51,6 +51,7 @@
     <string name="add_new_task">Add a New Task</string>
     <string name="hint_task_title">Enter task title...</string>
     <string name="add_task_btn">+  Add Task</string>
+    <string name="set_due_date">Set Due Date (Optional)</string>
     <string name="cd_task">Task</string>
 
     <!-- Focus Timer (Pomodoro) Screen -->

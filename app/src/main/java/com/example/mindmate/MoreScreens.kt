@@ -1,5 +1,6 @@
 package com.example.mindmate
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mindmate.data.SubjectWithTasks
 import com.example.mindmate.data.Task
+import java.util.Calendar
 
 private val Navy = Color(0xFF261D51)
 private val Blue = Color(0xFF2196F3)
@@ -283,6 +286,17 @@ private fun TaskCardItem(
                         )
                     }
                 }
+                task.dueDate?.let { dueMillis ->
+                    val overdue = ScheduleLogic.isTaskOverdue(task)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = if (overdue) "Overdue · ${ScheduleLogic.formatDateMillis(dueMillis)}"
+                        else "Due ${ScheduleLogic.formatDateMillis(dueMillis)}",
+                        fontSize = 11.sp,
+                        fontWeight = if (overdue) FontWeight.Bold else FontWeight.Medium,
+                        color = if (overdue) Color(0xFFD32F2F) else Color(0xFF546E7A)
+                    )
+                }
             }
 
             IconButton(onClick = onClick, modifier = Modifier.size(32.dp)) {
@@ -304,13 +318,34 @@ private fun EditTaskDialog(
     onSave: (Task) -> Unit,
     onDelete: (Task) -> Unit
 ) {
+    val context = LocalContext.current
     var title by remember { mutableStateOf(task.title) }
     var priority by remember { mutableStateOf(task.priority) }
     var status by remember { mutableStateOf(task.status) }
+    var dueDate by remember { mutableStateOf(task.dueDate) }
     var titleError by remember { mutableStateOf(false) }
 
     val priorities = listOf("High", "Medium", "Low")
     val statuses = listOf("Pending", "In Progress", "Done")
+
+    fun openDueDatePicker() {
+        val cal = Calendar.getInstance().apply {
+            dueDate?.let { timeInMillis = it }
+        }
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val picked = Calendar.getInstance().apply {
+                    set(year, month, day, 23, 59, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                dueDate = picked.timeInMillis
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -410,13 +445,39 @@ private fun EditTaskDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Text("Due Date", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1A1A1A))
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { openDueDatePicker() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = dueDate?.let { ScheduleLogic.formatDateMillis(it) } ?: "Set due date",
+                            fontSize = 13.sp
+                        )
+                    }
+                    if (dueDate != null) {
+                        TextButton(onClick = { dueDate = null }) {
+                            Text("Clear", color = Color(0xFFD32F2F))
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
                     val trimmed = title.trim()
-                    if (trimmed.isEmpty()) {
+                    if (Validators.validateTaskTitle(trimmed, "Title cannot be empty") != null) {
                         titleError = true
                     } else {
                         onSave(
@@ -424,7 +485,8 @@ private fun EditTaskDialog(
                                 title = trimmed,
                                 priority = priority,
                                 status = status,
-                                isDone = status == "Done"
+                                isDone = status == "Done",
+                                dueDate = dueDate
                             )
                         )
                     }
@@ -743,7 +805,12 @@ fun MyInformationScreen(
 
         Button(
             onClick = {
-                if (fullName.trim().length < 3) error = "Name must be at least 3 characters"
+                val nameError = Validators.validateFullName(
+                    fullName,
+                    required = false,
+                    tooShortMessage = "Name must be at least 3 characters"
+                )
+                if (nameError != null) error = nameError
                 else { onSaveName(fullName); saved = true }
             },
             modifier = Modifier
